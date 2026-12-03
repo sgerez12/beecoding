@@ -18,7 +18,11 @@
     const REQUIRED_GRADE = 3;
     const ACTIVITY_SLUG = "3-bee-garden";
     const STATION_TITLE = "Bee Garden Coding";
-    const ALLOWED_CODES = ["3a3a", "3b3b"];
+    const CLASS_DIRECTORY = {
+      "3a3a": { classCode: "3a3a", className: "3rd Grade A", grade: 3 },
+      "3b3b": { classCode: "3b3b", className: "3rd Grade B", grade: 3 }
+    };
+    const ALLOWED_CODES = Object.keys(CLASS_DIRECTORY);
 
     // ==================== MOBILE-RELIABLE WEB AUDIO SYNTHESIZER ====================
     let audioCtx = null;
@@ -162,13 +166,6 @@
       if (levelNum > beeState.starsEarned) {
         beeState.starsEarned = levelNum;
         persistAttempt();
-        if (session && ALLOWED_CODES.includes(session.classCode)) {
-          google.script.run
-            .withFailureHandler((err) => {
-              alert("Sheet Permission Error: " + err.message);
-            })
-            .saveClassStar(session.classCode, ACTIVITY_SLUG, levelNum);
-        }
       }
     }
 
@@ -436,43 +433,21 @@
         playTone("block");
         const code = document.getElementById("classCodeInput").value.trim().toLowerCase();
         const errBox = document.getElementById("loginError");
-        const btn = document.getElementById("loginBtn");
 
         if (!code) return;
-        if (!ALLOWED_CODES.includes(code)) {
+        const matchedClass = CLASS_DIRECTORY[code];
+        if (!matchedClass) {
           playTone("bonk");
           errBox.textContent = "Access denied! Only 3rd Grade A (3a3a) and 3rd Grade B (3b3b) can play this game.";
           errBox.classList.remove("hidden");
           return;
         }
 
-        btn.disabled = true;
-        btn.textContent = "Checking Code...";
-        errBox.classList.add("hidden");
-
-        google.script.run
-          .withSuccessHandler((res) => {
-            btn.disabled = false;
-            btn.textContent = "Start Challenge! 🚀";
-            if (!res.valid) {
-              playTone("bonk");
-              errBox.textContent = res.error;
-              errBox.classList.remove("hidden");
-              return;
-            }
-            session = { classCode: res.classCode, className: res.className, grade: res.grade };
-            try {
-              localStorage.setItem("csweek_g3_session", JSON.stringify(session));
-            } catch (e) {}
-            initBeeLevel(0);
-          })
-          .withFailureHandler(() => {
-            btn.disabled = false;
-            btn.textContent = "Start Challenge! 🚀";
-            errBox.textContent = "Connection error—please try again!";
-            errBox.classList.remove("hidden");
-          })
-          .verifyClassCode(code, REQUIRED_GRADE);
+        session = matchedClass;
+        try {
+          localStorage.setItem("csweek_g3_session", JSON.stringify(session));
+        } catch (e) {}
+        initBeeLevel(0);
       };
     }
 
@@ -489,7 +464,7 @@
             </p>
             <div class="text-4xl my-5 tracking-widest">${"⭐".repeat(beeState.starsEarned) || "🐝"}</div>
             <div class="bg-slate-100 text-slate-700 font-bold p-4 rounded-2xl">
-              Your earned stars are already saved! Move to the next QR station!
+              Your earned stars are saved on this device! Move to the next QR station!
             </div>
           </div>`;
         return;
@@ -505,7 +480,7 @@
             </p>
             <div class="text-4xl my-5 tracking-widest">⭐⭐⭐</div>
             <div class="bg-emerald-50 text-emerald-800 font-bold p-4 rounded-2xl border border-emerald-200">
-              Your 3 stars are saved! Move to the next QR station!
+              Your 3 stars are saved on this device! Move to the next QR station!
             </div>
           </div>`;
         return;
@@ -580,3 +555,9 @@
   </script>
 </body>
 </html>
+```[cite: 1]
+
+<ElicitationsGroup message="Would you like to customize anything else for your Bee Garden station?">
+  <Elicitation label="Connect Google Sheet stars via fetch()" query="Show me how to send earned stars from this GitHub Pages version back to my Google Sheet."/>
+  <Elicitation label="Add a Play Again button on Game Over" query="Can you add a Play Again button on the Out of Lives screen so students can retry?"/>
+</ElicitationsGroup>
