@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3rd Grade: Bee Garden Coding</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; user-select: none; }
+    input { user-select: text; }
+  </style>
+</head>
+<body class="bg-emerald-50 min-h-screen font-sans text-slate-800">
+
+  <div id="app" class="max-w-3xl mx-auto p-3 md:p-6"></div>
+
+  <script>
+    const REQUIRED_GRADE = 3;
+    const ACTIVITY_SLUG = "3-bee-garden";
+    const STATION_TITLE = "Bee Garden Coding";
+    const ALLOWED_CODES = ["3a3a", "3b3b"];
+
+    // ==================== MOBILE-RELIABLE WEB AUDIO SYNTHESIZER ====================
+    let audioCtx = null;
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const buffer = audioCtx.createBuffer(1, 1, 22050);
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioCtx.destination);
+        source.start(0);
+      } catch (e) {}
+    }
+
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("touchstart", unlockAudio, { passive: true });
+
+    function playTone(type) {
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (type === "block") {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(540, now);
+          osc.frequency.exponentialRampToValueAtTime(840, now + 0.08);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === "move") {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(440, now + 0.14);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === "flower") {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.setValueAtTime(990, now + 0.07);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } else if (type === "bonk") {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(175, now);
+          osc.frequency.linearRampToValueAtTime(85, now + 0.3);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.32);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } else if (type === "star") {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = "triangle";
+            o.frequency.setValueAtTime(freq, now + idx * 0.09);
+            g.gain.setValueAtTime(0.28, now + idx * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.09 + 0.22);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now + idx * 0.09);
+            o.stop(now + idx * 0.09 + 0.22);
+          });
+        } else if (type === "gameover") {
+          [330, 293.66, 261.63, 196].forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = "sawtooth";
+            o.frequency.setValueAtTime(freq, now + idx * 0.14);
+            g.gain.setValueAtTime(0.22, now + idx * 0.14);
+            g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.14 + 0.25);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now + idx * 0.14);
+            o.stop(now + idx * 0.14 + 0.25);
+          });
+        }
+      } catch (e) {}
+    }
+
+    // ==================== SESSION & PROGRESS STATE (3A & 3B ONLY) ====================
+    let session = null;
+    try {
+      const saved = localStorage.getItem("csweek_g3_session");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Number(parsed.grade) === REQUIRED_GRADE && ALLOWED_CODES.includes(parsed.classCode)) {
+          session = parsed;
+        } else {
+          localStorage.removeItem("csweek_g3_session");
+        }
+      }
+    } catch (e) {}
+
+    let savedAttempt = null;
+    try {
+      savedAttempt = JSON.parse(localStorage.getItem("csweek_bee_attempt") || "null");
+    } catch (e) {}
+
+    function persistAttempt() {
+      try {
+        localStorage.setItem("csweek_bee_attempt", JSON.stringify({
+          lives: beeState.lives,
+          starsEarned: beeState.starsEarned,
+          levelIdx: beeState.levelIdx,
+          gameOver: beeState.gameOver,
+          done: beeState.done
+        }));
+      } catch (e) {}
+    }
+
+    function recordLevelStar(levelNum) {
+      if (levelNum > beeState.starsEarned) {
+        beeState.starsEarned = levelNum;
+        persistAttempt();
+        if (session && ALLOWED_CODES.includes(session.classCode)) {
+          google.script.run
+            .withFailureHandler((err) => {
+              alert("Sheet Permission Error: " + err.message);
+            })
+            .saveClassStar(session.classCode, ACTIVITY_SLUG, levelNum);
+        }
+      }
+    }
+
+    function switchClass() {
+      try {
+        localStorage.removeItem("csweek_g3_session");
+        localStorage.removeItem("csweek_bee_attempt");
+      } catch (e) {}
+      session = null;
+      savedAttempt = null;
+      beeState = {
+        levelIdx: 0,
+        lives: 3,
+        starsEarned: 0,
+        commands: [],
+        beePos: { r: 2, c: 0 },
+        collected: [],
+        running: false,
+        activeIdx: -1,
+        feedback: null,
+        done: false,
+        gameOver: false
+      };
+      renderApp();
+    }
+
+    // ==================== BEE GARDEN LEVELS (3 LIVES ACROSS ALL LEVELS) ====================
+    const BEE_LEVELS = [
+      {
+        title: "Level 1: First Flight",
+        instruction: "Guide the bee to the honey beehive!",
+        size: 5,
+        start: { r: 2, c: 0 },
+        goal: { r: 2, c: 3 },
+        flowers: [],
+        rocks: [{ r: 1, c: 2 }, { r: 3, c: 2 }],
+        maxMoves: 6
+      },
+      {
+        title: "Level 2: Nectar Stop",
+        instruction: "Collect the flower FIRST, dodge the rocks, then reach the hive!",
+        size: 5,
+        start: { r: 4, c: 0 },
+        goal: { r: 1, c: 4 },
+        flowers: [{ r: 4, c: 3 }],
+        rocks: [{ r: 2, c: 1 }, { r: 2, c: 2 }, { r: 3, c: 2 }],
+        maxMoves: 9
+      },
+      {
+        title: "Level 3: Garden Maze",
+        instruction: "Collect BOTH flowers and reach the beehive!",
+        size: 5,
+        start: { r: 0, c: 0 },
+        goal: { r: 4, c: 4 },
+        flowers: [{ r: 0, c: 3 }, { r: 3, c: 1 }],
+        rocks: [{ r: 1, c: 1 }, { r: 1, c: 2 }, { r: 2, c: 3 }, { r: 3, c: 3 }],
+        maxMoves: 16
+      }
+    ];
+
+    const BEE_DIRS = {
+      UP:    { label: "Up",    arrow: "⬆️", dr: -1, dc: 0,  bg: "bg-blue-500" },
+      DOWN:  { label: "Down",  arrow: "⬇️", dr: 1,  dc: 0,  bg: "bg-emerald-500" },
+      LEFT:  { label: "Left",  arrow: "⬅️", dr: 0,  dc: -1, bg: "bg-purple-500" },
+      RIGHT: { label: "Right", arrow: "➡️", dr: 0,  dc: 1,  bg: "bg-orange-500" }
+    };
+
+    let beeState = {
+      levelIdx: savedAttempt ? savedAttempt.levelIdx : 0,
+      lives: savedAttempt ? savedAttempt.lives : 3,
+      starsEarned: savedAttempt ? savedAttempt.starsEarned : 0,
+      commands: [],
+      beePos: { r: 2, c: 0 },
+      collected: [],
+      running: false,
+      activeIdx: -1,
+      feedback: null,
+      done: savedAttempt ? savedAttempt.done : false,
+      gameOver: savedAttempt ? savedAttempt.gameOver : false
+    };
+
+    function initBeeLevel(idx) {
+      const lvl = BEE_LEVELS[idx];
+      beeState.levelIdx = idx;
+      beeState.commands = [];
+      beeState.beePos = { ...lvl.start };
+      beeState.collected = [];
+      beeState.running = false;
+      beeState.activeIdx = -1;
+      beeState.feedback = null;
+      persistAttempt();
+      renderBeeGame();
+    }
+
+    function addBeeCmd(dir) {
+      const lvl = BEE_LEVELS[beeState.levelIdx];
+      if (beeState.running || beeState.gameOver || beeState.commands.length >= lvl.maxMoves) return;
+      playTone("block");
+      beeState.commands.push(dir);
+      beeState.feedback = null;
+      renderBeeGame();
+    }
+
+    function removeBeeCmd(i) {
+      if (beeState.running || beeState.gameOver) return;
+      playTone("block");
+      beeState.commands.splice(i, 1);
+      renderBeeGame();
+    }
+
+    function handleMistake(reasonText) {
+      beeState.lives = Math.max(0, beeState.lives - 1);
+      beeState.running = false;
+      beeState.activeIdx = -1;
+      persistAttempt();
+
+      if (beeState.lives <= 0) {
+        playTone("gameover");
+        beeState.gameOver = true;
+        persistAttempt();
+      } else {
+        playTone("bonk");
+        beeState.feedback = {
+          ok: false,
+          text: `${reasonText} (-1 ❤️ | ${beeState.lives} ${beeState.lives === 1 ? "life" : "lives"} left!)`
+        };
+      }
+      renderBeeGame();
+    }
+
+    async function runBeeCode() {
+      const lvl = BEE_LEVELS[beeState.levelIdx];
+      if (beeState.running || beeState.gameOver || beeState.commands.length === 0) return;
+
+      unlockAudio();
+      beeState.running = true;
+      beeState.feedback = null;
+      let pos = { ...lvl.start };
+      let collected = [];
+      beeState.beePos = pos;
+      beeState.collected = [];
+      renderBeeGame();
+
+      for (let i = 0; i < beeState.commands.length; i++) {
+        beeState.activeIdx = i;
+        renderBeeGame();
+        await new Promise(r => setTimeout(r, 420));
+
+        const move = BEE_DIRS[beeState.commands[i]];
+        const nr = pos.r + move.dr;
+        const nc = pos.c + move.dc;
+
+        if (nr < 0 || nr >= lvl.size || nc < 0 || nc >= lvl.size) {
+          handleMistake("Oops! The bee flew outside the garden!");
+          return;
+        }
+        if (lvl.rocks.some(rk => rk.r === nr && rk.c === nc)) {
+          handleMistake("Bonk! Watch out for the rock!");
+          return;
+        }
+
+        pos = { r: nr, c: nc };
+        beeState.beePos = pos;
+        const key = `${nr}-${nc}`;
+        if (lvl.flowers.some(fl => fl.r === nr && fl.c === nc) && !collected.includes(key)) {
+          collected.push(key);
+          beeState.collected = [...collected];
+          playTone("flower");
+        } else {
+          playTone("move");
+        }
+        renderBeeGame();
+      }
+
+      beeState.running = false;
+      beeState.activeIdx = -1;
+      const atGoal = pos.r === lvl.goal.r && pos.c === lvl.goal.c;
+      const allFlowers = collected.length === lvl.flowers.length;
+
+      if (atGoal && allFlowers) {
+        playTone("star");
+        recordLevelStar(beeState.levelIdx + 1);
+        if (beeState.levelIdx < BEE_LEVELS.length - 1) {
+          beeState.feedback = { ok: true, text: "Awesome! You earned a star! ⭐ Next level..." };
+          renderBeeGame();
+          setTimeout(() => initBeeLevel(beeState.levelIdx + 1), 1500);
+        } else {
+          beeState.done = true;
+          persistAttempt();
+          renderBeeGame();
+        }
+      } else if (atGoal && !allFlowers) {
+        handleMistake("You reached the hive, but forgot a flower! 🌸");
+      } else {
+        handleMistake("Not at the beehive yet!");
+      }
+    }
+
+    function renderTopBar() {
+      const starIcons = [1, 2, 3].map(n =>
+        `<span class="text-xl md:text-2xl ${n <= beeState.starsEarned ? 'opacity-100 scale-110' : 'opacity-25 grayscale'} transition">⭐</span>`
+      ).join("");
+
+      const heartIcons = [1, 2, 3].map(n =>
+        `<span class="text-xl md:text-2xl transition">${n <= beeState.lives ? '❤️' : '🖤'}</span>`
+      ).join("");
+
+      return `
+        <div class="bg-white rounded-2xl shadow-sm px-3 md:px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-2 border-2 border-emerald-200">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider bg-amber-100 text-amber-800 px-3 py-1 rounded-full">
+              ${session.className}
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-0.5 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-xl" title="Lives Remaining">
+              ${heartIcons}
+            </div>
+            <div class="flex items-center gap-0.5 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl" title="Stars Earned">
+              ${starIcons}
+            </div>
+            <button onclick="switchClass()" class="text-xs font-bold text-slate-400 hover:text-rose-500 px-2 py-1 rounded-lg border border-slate-200">
+              Exit
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLoginScreen() {
+      document.getElementById("app").innerHTML = `
+        <div class="min-h-[85vh] flex items-center justify-center">
+          <div class="bg-white rounded-3xl shadow-xl max-w-md w-full p-7 border-4 border-amber-400">
+            <div class="text-center mb-6">
+              <div class="inline-block bg-emerald-100 text-emerald-800 font-extrabold text-xs uppercase tracking-wider px-3 py-1 rounded-full mb-2">
+                3rd Grade A & B • Station 1
+              </div>
+              <div class="text-6xl mb-2">🐝</div>
+              <h1 class="text-2xl md:text-3xl font-extrabold text-slate-800">${STATION_TITLE}</h1>
+              <p class="text-slate-600 text-sm font-medium mt-1">You have <strong>3 ❤️ Lives</strong> to beat all 3 levels!</p>
+            </div>
+
+            <form id="loginForm" class="space-y-4">
+              <div>
+                <label class="block text-center text-sm font-bold text-slate-700 mb-2">
+                  Enter Your Class Code (3a3a or 3b3b)
+                </label>
+                <input id="classCodeInput" type="text" placeholder="3a3a" required
+                  class="w-full text-center text-3xl font-extrabold tracking-widest uppercase px-4 py-4 rounded-2xl border-2 border-slate-300 focus:border-amber-500 focus:outline-none" />
+              </div>
+
+              <div id="loginError" class="hidden bg-rose-100 text-rose-700 font-bold text-sm p-3 rounded-xl text-center"></div>
+
+              <button id="loginBtn" type="submit"
+                class="w-full bg-amber-400 hover:bg-amber-500 active:scale-95 transition text-slate-900 font-extrabold text-xl py-4 rounded-2xl shadow-md">
+                Start Challenge! 🚀
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("loginForm").onsubmit = (e) => {
+        e.preventDefault();
+        playTone("block");
+        const code = document.getElementById("classCodeInput").value.trim().toLowerCase();
+        const errBox = document.getElementById("loginError");
+        const btn = document.getElementById("loginBtn");
+
+        if (!code) return;
+        if (!ALLOWED_CODES.includes(code)) {
+          playTone("bonk");
+          errBox.textContent = "Access denied! Only 3rd Grade A (3a3a) and 3rd Grade B (3b3b) can play this game.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Checking Code...";
+        errBox.classList.add("hidden");
+
+        google.script.run
+          .withSuccessHandler((res) => {
+            btn.disabled = false;
+            btn.textContent = "Start Challenge! 🚀";
+            if (!res.valid) {
+              playTone("bonk");
+              errBox.textContent = res.error;
+              errBox.classList.remove("hidden");
+              return;
+            }
+            session = { classCode: res.classCode, className: res.className, grade: res.grade };
+            try {
+              localStorage.setItem("csweek_g3_session", JSON.stringify(session));
+            } catch (e) {}
+            initBeeLevel(0);
+          })
+          .withFailureHandler(() => {
+            btn.disabled = false;
+            btn.textContent = "Start Challenge! 🚀";
+            errBox.textContent = "Connection error—please try again!";
+            errBox.classList.remove("hidden");
+          })
+          .verifyClassCode(code, REQUIRED_GRADE);
+      };
+    }
+
+    function renderBeeGame() {
+      const app = document.getElementById("app");
+
+      if (beeState.gameOver) {
+        app.innerHTML = renderTopBar() + `
+          <div class="bg-white rounded-3xl shadow-xl p-8 text-center border-4 border-rose-400 mt-4">
+            <div class="text-6xl mb-3">💔</div>
+            <h2 class="text-3xl font-extrabold text-slate-800">Out of Lives!</h2>
+            <p class="text-slate-600 font-medium mt-2">
+              Good try! You earned <strong>${beeState.starsEarned} ${beeState.starsEarned === 1 ? "star" : "stars"}</strong> for <span class="text-emerald-700 font-bold">${session.className}</span> before running out of hearts.
+            </p>
+            <div class="text-4xl my-5 tracking-widest">${"⭐".repeat(beeState.starsEarned) || "🐝"}</div>
+            <div class="bg-slate-100 text-slate-700 font-bold p-4 rounded-2xl">
+              Your earned stars are already saved! Move to the next QR station!
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (beeState.done) {
+        app.innerHTML = renderTopBar() + `
+          <div class="bg-white rounded-3xl shadow-xl p-8 text-center border-4 border-amber-400 mt-4">
+            <div class="text-6xl mb-3 animate-bounce">🏆</div>
+            <h2 class="text-3xl font-extrabold text-slate-800">Champion Coder!</h2>
+            <p class="text-slate-600 font-medium mt-2">
+              You beat all 3 levels and earned <strong>3 stars</strong> for <span class="text-emerald-700 font-bold">${session.className}</span>!
+            </p>
+            <div class="text-4xl my-5 tracking-widest">⭐⭐⭐</div>
+            <div class="bg-emerald-50 text-emerald-800 font-bold p-4 rounded-2xl border border-emerald-200">
+              Your 3 stars are saved! Move to the next QR station!
+            </div>
+          </div>`;
+        return;
+      }
+
+      const lvl = BEE_LEVELS[beeState.levelIdx];
+      let gridHTML = "";
+      for (let r = 0; r < lvl.size; r++) {
+        for (let c = 0; c < lvl.size; c++) {
+          const isBee = beeState.beePos.r === r && beeState.beePos.c === c;
+          const isGoal = lvl.goal.r === r && lvl.goal.c === c;
+          const isRock = lvl.rocks.some(rk => rk.r === r && rk.c === c);
+          const isFlower = lvl.flowers.some(fl => fl.r === r && fl.c === c) && !beeState.collected.includes(`${r}-${c}`);
+          const bg = (r + c) % 2 === 0 ? "bg-emerald-200" : "bg-emerald-100";
+          let icon = isBee ? `<span class="animate-pulse">🐝</span>` : isGoal ? `🍯` : isFlower ? `🌸` : isRock ? `🪨` : "";
+          gridHTML += `<div class="${bg} rounded-xl flex items-center justify-center text-3xl md:text-4xl shadow-inner aspect-square">${icon}</div>`;
+        }
+      }
+
+      const dirBtns = Object.entries(BEE_DIRS).map(([k, d]) => `
+        <button onclick="addBeeCmd('${k}')" ${beeState.running ? "disabled" : ""} class="${d.bg} active:scale-95 disabled:opacity-40 text-white font-extrabold py-3 rounded-2xl flex flex-col items-center shadow">
+          <span class="text-xl">${d.arrow}</span><span class="text-xs mt-0.5">${d.label}</span>
+        </button>`).join("");
+
+      const blocksHTML = beeState.commands.length === 0
+        ? `<span class="text-slate-400 text-sm m-auto">Tap arrows above (Careful: mistakes cost 1 ❤️!)</span>`
+        : beeState.commands.map((k, idx) => `<button onclick="removeBeeCmd(${idx})" class="${BEE_DIRS[k].bg} ${idx === beeState.activeIdx ? "ring-4 ring-amber-400 scale-110" : ""} text-white px-2.5 py-1.5 rounded-xl text-xs font-extrabold shadow transition">${idx + 1}. ${BEE_DIRS[k].arrow}</button>`).join("");
+
+      const fbHTML = beeState.feedback ? `<div class="mb-3 p-3 rounded-xl text-center font-bold text-sm ${beeState.feedback.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${beeState.feedback.text}</div>` : "";
+
+      app.innerHTML = `
+        ${renderTopBar()}
+        <div class="bg-white rounded-2xl p-4 mb-4 shadow-sm border-2 border-emerald-200 text-center">
+          <h1 class="text-xl md:text-2xl font-extrabold text-emerald-800">${lvl.title}</h1>
+          <p class="text-slate-600 font-medium text-sm md:text-base">${lvl.instruction}</p>
+        </div>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="bg-emerald-500 p-3 rounded-3xl shadow-md border-4 border-emerald-600 flex items-center justify-center">
+            <div class="grid grid-cols-5 gap-1.5 w-full max-w-[320px]">${gridHTML}</div>
+          </div>
+          <div class="bg-white rounded-3xl p-4 shadow-md border-2 border-slate-200 flex flex-col justify-between">
+            <div>
+              <p class="text-xs font-extrabold uppercase text-slate-400 mb-2">1. Tap Arrows:</p>
+              <div class="grid grid-cols-4 gap-2 mb-4">${dirBtns}</div>
+              <div class="flex justify-between items-center mb-1">
+                <p class="text-xs font-extrabold uppercase text-slate-400">2. Your Code (${beeState.commands.length}/${lvl.maxMoves}):</p>
+                <button onclick="beeState.commands=[]; playTone('block'); renderBeeGame();" class="text-xs font-bold text-rose-500 underline">Clear</button>
+              </div>
+              <div class="min-h-[110px] bg-slate-100 rounded-2xl p-2.5 border-2 border-dashed border-slate-300 flex flex-wrap gap-1.5 content-start">${blocksHTML}</div>
+            </div>
+            <div class="mt-4">${fbHTML}
+              <div class="flex gap-2">
+                <button onclick="initBeeLevel(${beeState.levelIdx})" title="Reset Position (No life lost)" class="px-4 py-3.5 rounded-2xl bg-slate-200 font-extrabold text-slate-700">↺</button>
+                <button onclick="runBeeCode()" ${beeState.running || beeState.commands.length === 0 ? "disabled" : ""} class="flex-1 bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-900 font-extrabold text-lg py-3.5 rounded-2xl shadow-md">${beeState.running ? "Running..." : "▶ Run Code!"}</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderApp() {
+      if (!session) {
+        renderLoginScreen();
+      } else if (beeState.gameOver || beeState.done) {
+        renderBeeGame();
+      } else {
+        initBeeLevel(beeState.levelIdx);
+      }
+    }
+
+    renderApp();
+  </script>
+</body>
+</html>
