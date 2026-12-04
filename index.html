@@ -41,10 +41,12 @@
   <div id="app" class="max-w-3xl mx-auto p-3 md:p-6"></div>
 
   <script>
-    // PASTE YOUR DEPLOYED APPS SCRIPT /exec URL BELOW
-    const APPS_SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE";
+    // ==================== GOOGLE FORM CONNECTION (2 COLUMNS) ====================
+    const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeV9UY8q7MGy4hrPrz8S4guh5sr3gMSBWGj2oFe1a24Z3nEXA/formResponse";
+    const ENTRY_GRADE = "entry.698645312";
+    const ENTRY_STARS = "entry.463989325";
 
-    const GRADE_LEVEL_LABEL = "3rd Grade";
+    const GRADE_LABEL = "3rd Grade";
     const REQUIRED_GRADE = 3;
     const ACTIVITY_SLUG = "3-bee-garden";
     const STATION_TITLE = "Bee Garden Coding";
@@ -161,20 +163,9 @@
       } catch (e) {}
     }
 
-    // ==================== DIAGNOSTIC & MULTI-GRADE SPREADSHEET SYNC ====================
-    let diagnostics = {
-      startTime: new Date().toLocaleString(),
-      rightClicks: 0,
-      rockHits: 0,
-      offGridHits: 0,
-      turnMixups: 0,
-      missedFlowers: 0,
-      shortOfGoal: 0
-    };
-
+    // Gentle reminder if a student accidentally right-clicks on a mouse
     document.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      diagnostics.rightClicks++;
       playTone("bonk");
       if (session && !beeState.gameOver && !beeState.done) {
         beeState.feedback = {
@@ -183,75 +174,25 @@
         };
         renderBeeGame();
       }
-      saveDiagnosticLog(false);
     });
 
-    function buildDiagnosticRow() {
-      const challenges = [];
-      const toWorkOn = [];
+    // ==================== SILENT GOOGLE FORM SUBMISSION (2 COLUMNS) ====================
+    let formSubmitted = false;
 
-      if (diagnostics.rightClicks > 0) {
-        challenges.push(`Pressed right-click ${diagnostics.rightClicks}x`);
-        toWorkOn.push("Left-click or touchscreen tap control");
-      }
-      if (diagnostics.rockHits > 0) {
-        challenges.push(`Hit rock obstacle ${diagnostics.rockHits}x`);
-        toWorkOn.push("Planning multi-step paths around obstacles");
-      }
-      if (diagnostics.offGridHits > 0) {
-        challenges.push(`Flew outside the garden grid ${diagnostics.offGridHits}x`);
-        toWorkOn.push("Counting grid squares before pressing Run Code");
-      }
-      if (diagnostics.turnMixups > 0) {
-        challenges.push(`Turn Left/Right orientation mix-ups (${diagnostics.turnMixups}x)`);
-        toWorkOn.push("Turning relative to the bee's facing direction");
-      }
-      if (diagnostics.missedFlowers > 0) {
-        challenges.push(`Reached hive without collecting all flowers (${diagnostics.missedFlowers}x)`);
-        toWorkOn.push("Sequencing sub-goals before reaching the final target");
-      }
-      if (diagnostics.shortOfGoal > 0) {
-        challenges.push(`Stopped short or overshot target (${diagnostics.shortOfGoal}x)`);
-        toWorkOn.push("Counting Forward vs. Backward steps accurately");
-      }
+    function submitResultToGoogleForm() {
+      if (formSubmitted) return;
 
-      const totalIssues = diagnostics.rockHits + diagnostics.offGridHits + diagnostics.turnMixups + diagnostics.missedFlowers;
-      const rating = totalIssues >= 4 ? "Needs Practice" : totalIssues >= 2 ? "Developing" : "Strong";
+      formSubmitted = true;
+      const formData = new URLSearchParams();
+      formData.append(ENTRY_GRADE, GRADE_LABEL);
+      formData.append(ENTRY_STARS, String(beeState.starsEarned));
 
-      return {
-        gradeLevel: GRADE_LEVEL_LABEL,
-        activityTitle: STATION_TITLE,
-        activitySlug: ACTIVITY_SLUG,
-        studentName: session && session.studentName ? session.studentName : "3rd Grade Student",
-        classCode: session ? `${session.className} (${session.classCode})` : "",
-        challenges: challenges.length ? challenges.join("; ") : "Doing great! No struggles observed",
-        toWorkOn: toWorkOn.length ? [...new Set(toWorkOn)].join("; ") : "Ready for loops and advanced mazes",
-        timestamp: diagnostics.startTime,
-        stars: beeState.starsEarned,
-        rating: rating,
-        breakdown: `Levels: ${beeState.starsEarned}/3 | Lives Left: ${beeState.lives}/3 | Rocks: ${diagnostics.rockHits} | Off-Grid: ${diagnostics.offGridHits}`
-      };
-    }
-
-    function saveDiagnosticLog(syncToSheet = false) {
-      if (!session) return;
-      const row = buildDiagnosticRow();
-      try {
-        const logs = JSON.parse(localStorage.getItem("csweek_g3_diag_logs") || "[]");
-        const idx = logs.findIndex(r => r.studentName === row.studentName && r.timestamp === row.timestamp);
-        if (idx >= 0) logs[idx] = row;
-        else logs.push(row);
-        localStorage.setItem("csweek_g3_diag_logs", JSON.stringify(logs));
-      } catch (e) {}
-
-      if (syncToSheet && APPS_SCRIPT_URL && !APPS_SCRIPT_URL.includes("PASTE_YOUR")) {
-        fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(row)
-        }).catch(err => console.error("Sheet sync error:", err));
-      }
+      fetch(GOOGLE_FORM_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: formData.toString()
+      }).catch(err => console.error("Form sync error:", err));
     }
 
     // ==================== SESSION & PROGRESS STATE (3A & 3B ONLY) ====================
@@ -289,27 +230,20 @@
       if (levelNum > beeState.starsEarned) {
         beeState.starsEarned = levelNum;
         persistAttempt();
-        saveDiagnosticLog(true);
       }
     }
 
     function switchClass() {
-      saveDiagnosticLog(true);
+      if (!formSubmitted && beeState.starsEarned > 0) {
+        submitResultToGoogleForm();
+      }
       try {
         localStorage.removeItem("csweek_g3_session");
         localStorage.removeItem("csweek_bee_attempt");
       } catch (e) {}
       session = null;
       savedAttempt = null;
-      diagnostics = {
-        startTime: new Date().toLocaleString(),
-        rightClicks: 0,
-        rockHits: 0,
-        offGridHits: 0,
-        turnMixups: 0,
-        missedFlowers: 0,
-        shortOfGoal: 0
-      };
+      formSubmitted = false;
       beeState = {
         levelIdx: 0,
         lives: 3,
@@ -426,12 +360,12 @@
       beeState.running = false;
       beeState.activeIdx = -1;
       persistAttempt();
-      saveDiagnosticLog(beeState.lives <= 0);
 
       if (beeState.lives <= 0) {
         playTone("gameover");
         beeState.gameOver = true;
         persistAttempt();
+        submitResultToGoogleForm();
       } else {
         playTone("bonk");
         beeState.feedback = {
@@ -495,14 +429,10 @@
         }
 
         if (nr < 0 || nr >= lvl.size || nc < 0 || nc >= lvl.size) {
-          diagnostics.offGridHits++;
-          if (beeState.commands.includes("LEFT") || beeState.commands.includes("RIGHT")) diagnostics.turnMixups++;
           handleMistake("Oops! The bee flew outside the garden!");
           return;
         }
         if (lvl.rocks.some(rk => rk.r === nr && rk.c === nc)) {
-          diagnostics.rockHits++;
-          if (beeState.commands.includes("LEFT") || beeState.commands.includes("RIGHT")) diagnostics.turnMixups++;
           handleMistake("Bonk! Watch out for the rock!");
           return;
         }
@@ -535,63 +465,14 @@
         } else {
           beeState.done = true;
           persistAttempt();
-          saveDiagnosticLog(true);
+          submitResultToGoogleForm();
           renderBeeGame();
         }
       } else if (atGoal && !allFlowers) {
-        diagnostics.missedFlowers++;
         handleMistake("You reached the hive, but forgot a flower! 🌸");
       } else {
-        diagnostics.shortOfGoal++;
-        if (beeState.commands.includes("LEFT") || beeState.commands.includes("RIGHT")) diagnostics.turnMixups++;
         handleMistake("Not at the beehive yet!");
       }
-    }
-
-    function openTeacherModal() {
-      const logs = JSON.parse(localStorage.getItem("csweek_g3_diag_logs") || "[]");
-      const rows = logs.map(r => `
-        <tr class="border-b">
-          <td class="p-2 font-bold">${r.studentName}</td>
-          <td class="p-2">${r.classCode}</td>
-          <td class="p-2">${r.challenges}</td>
-          <td class="p-2">${r.toWorkOn}</td>
-          <td class="p-2">⭐ ${r.stars}</td>
-          <td class="p-2">${r.rating}</td>
-        </tr>
-      `).join("") || `<tr><td colspan="6" class="p-3 text-center text-slate-400">No sessions recorded yet.</td></tr>`;
-
-      const modal = document.createElement("div");
-      modal.id = "teacherModal";
-      modal.className = "fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50";
-      modal.innerHTML = `
-        <div class="bg-white rounded-3xl max-w-3xl w-full p-5 max-h-[85vh] overflow-y-auto border-4 border-amber-400 shadow-2xl">
-          <div class="flex justify-between items-center mb-3">
-            <h2 class="text-lg font-extrabold text-slate-800">👩‍🏫 3rd Grade CS Week Evidence Log</h2>
-            <button onclick="document.getElementById('teacherModal').remove()" class="px-3 py-1 rounded-xl bg-slate-200 font-bold text-sm">✖ Close</button>
-          </div>
-          <div class="flex gap-2 mb-3 flex-wrap">
-            <button onclick="saveDiagnosticLog(true); alert('Sent current student row to Google Sheet!');" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">☁ Sync Current Student to Sheet</button>
-            <button onclick="localStorage.removeItem('csweek_g3_diag_logs'); document.getElementById('teacherModal').remove();" class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 font-bold text-xs">🗑 Clear Local Log</button>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr class="bg-amber-100">
-                  <th class="p-2">Student Name</th>
-                  <th class="p-2">Class</th>
-                  <th class="p-2">Challenges</th>
-                  <th class="p-2">To Work On</th>
-                  <th class="p-2">Stars</th>
-                  <th class="p-2">Rating</th>
-                </tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(modal);
     }
 
     function renderTopBar() {
@@ -603,13 +484,11 @@
         `<span class="text-xl md:text-2xl transition">${n <= beeState.lives ? '❤️' : '🖤'}</span>`
       ).join("");
 
-      const displayLabel = session.studentName ? `${session.studentName} • ${session.className}` : session.className;
-
       return `
         <div class="bg-white rounded-2xl shadow-sm px-3 md:px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-2 border-2 border-emerald-200">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-xs font-extrabold uppercase tracking-wider bg-amber-100 text-amber-800 px-3 py-1 rounded-full">
-              ${displayLabel}
+              ${session.className}
             </span>
             <span class="text-xs font-bold bg-sky-100 text-sky-800 px-2.5 py-1 rounded-full">
               📱 Tap on Tablet | 🖱️ Left-Click on Computer
@@ -622,9 +501,6 @@
             <div class="flex items-center gap-0.5 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl" title="Stars Earned">
               ${starIcons}
             </div>
-            <button onclick="openTeacherModal()" class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200">
-              Log
-            </button>
             <button onclick="switchClass()" class="text-xs font-bold text-slate-400 hover:text-rose-500 px-2 py-1 rounded-lg border border-slate-200">
               Exit
             </button>
@@ -652,19 +528,11 @@
 
             <form id="loginForm" class="space-y-4">
               <div>
-                <label class="block text-center text-sm font-bold text-slate-700 mb-1">
-                  Your First Name
-                </label>
-                <input id="studentNameInput" type="text" placeholder="Enter your first name" maxlength="25" required
-                  class="w-full text-center text-xl font-bold px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-amber-500 focus:outline-none" />
-              </div>
-
-              <div>
-                <label class="block text-center text-sm font-bold text-slate-700 mb-1">
+                <label class="block text-center text-sm font-bold text-slate-700 mb-2">
                   Enter Your Class Code (3a3a or 3b3b)
                 </label>
                 <input id="classCodeInput" type="text" placeholder="3a3a" required
-                  class="w-full text-center text-3xl font-extrabold tracking-widest uppercase px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-amber-500 focus:outline-none" />
+                  class="w-full text-center text-3xl font-extrabold tracking-widest uppercase px-4 py-4 rounded-2xl border-2 border-slate-300 focus:border-amber-500 focus:outline-none" />
               </div>
 
               <div id="loginError" class="hidden bg-rose-100 text-rose-700 font-bold text-sm p-3 rounded-xl text-center"></div>
@@ -681,11 +549,10 @@
       document.getElementById("loginForm").onsubmit = (e) => {
         e.preventDefault();
         playTone("block");
-        const studentName = document.getElementById("studentNameInput").value.trim();
         const code = document.getElementById("classCodeInput").value.trim().toLowerCase();
         const errBox = document.getElementById("loginError");
 
-        if (!code || !studentName) return;
+        if (!code) return;
         const matchedClass = CLASS_DIRECTORY[code];
         if (!matchedClass) {
           playTone("bonk");
@@ -694,12 +561,10 @@
           return;
         }
 
-        diagnostics.startTime = new Date().toLocaleString();
-        session = { ...matchedClass, studentName };
+        session = matchedClass;
         try {
           localStorage.setItem("csweek_g3_session", JSON.stringify(session));
         } catch (e) {}
-        saveDiagnosticLog(false);
         initBeeLevel(0);
       };
     }
@@ -717,7 +582,7 @@
             </p>
             <div class="text-4xl my-5 tracking-widest">${"⭐".repeat(beeState.starsEarned) || "🐝"}</div>
             <div class="bg-slate-100 text-slate-700 font-bold p-4 rounded-2xl">
-              Your earned stars are saved! Move to the next QR station!
+              Your earned stars have been sent! Move to the next QR station!
             </div>
           </div>`;
         return;
@@ -733,7 +598,7 @@
             </p>
             <div class="text-4xl my-5 tracking-widest">⭐⭐⭐</div>
             <div class="bg-emerald-50 text-emerald-800 font-bold p-4 rounded-2xl border border-emerald-200">
-              Your 3 stars are saved! Move to the next QR station!
+              Your 3 stars have been sent! Move to the next QR station!
             </div>
           </div>`;
         return;
