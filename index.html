@@ -16,7 +16,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     .facing-nose {
@@ -249,7 +249,7 @@
         lives: 3,
         starsEarned: 0,
         commands: [],
-        beePos: { r: 2, c: 0, dir: 1, movingBackward: false },
+        beePos: { r: 2, c: 0, deg: 90 },
         collected: [],
         running: false,
         activeIdx: -1,
@@ -260,14 +260,13 @@
       renderApp();
     }
 
-    // ==================== BEE GARDEN LEVELS (DIRECTIONAL FACING + FORWARD/BACKWARD) ====================
-    // dir: 0 = Up (North), 1 = Right (East), 2 = Down (South), 3 = Left (West)
+    // ==================== BEE GARDEN LEVELS (DIRECT UP / DOWN / LEFT / RIGHT) ====================
     const BEE_LEVELS = [
       {
         title: "Level 1: First Flight",
-        instruction: "Guide the bee to the honey beehive! Watch the red nose arrow show which way the bee faces.",
+        instruction: "Tap Up, Down, Left, or Right to guide the bee to the honey beehive!",
         size: 5,
-        start: { r: 2, c: 0, dir: 1 },
+        start: { r: 2, c: 0, deg: 90 },
         goal: { r: 2, c: 3 },
         flowers: [],
         rocks: [{ r: 1, c: 2 }, { r: 3, c: 2 }],
@@ -275,46 +274,39 @@
       },
       {
         title: "Level 2: Nectar Stop",
-        instruction: "Collect the flower FIRST, dodge the rocks, then turn or move Backward into the hive!",
+        instruction: "Collect the flower FIRST, dodge the rocks, then reach the beehive!",
         size: 5,
-        start: { r: 4, c: 0, dir: 1 },
+        start: { r: 4, c: 0, deg: 90 },
         goal: { r: 1, c: 4 },
         flowers: [{ r: 4, c: 3 }],
         rocks: [{ r: 2, c: 1 }, { r: 2, c: 2 }, { r: 3, c: 2 }],
-        maxMoves: 10
+        maxMoves: 9
       },
       {
         title: "Level 3: Garden Maze",
-        instruction: "Turn Left and Right from the bee's facing direction to collect BOTH flowers and reach the beehive!",
+        instruction: "Collect BOTH flowers and reach the beehive!",
         size: 5,
-        start: { r: 0, c: 0, dir: 1 },
+        start: { r: 0, c: 0, deg: 90 },
         goal: { r: 4, c: 4 },
         flowers: [{ r: 0, c: 3 }, { r: 3, c: 1 }],
         rocks: [{ r: 1, c: 1 }, { r: 1, c: 2 }, { r: 2, c: 3 }, { r: 3, c: 3 }],
-        maxMoves: 18
+        maxMoves: 16
       }
     ];
 
-    const BEE_CMDS = {
-      FWD:   { label: "Forward",    arrow: "⬆️", bg: "bg-blue-500" },
-      BWD:   { label: "Backward",   arrow: "⬇️", bg: "bg-orange-500" },
-      LEFT:  { label: "Turn Left",  arrow: "↩️", bg: "bg-purple-500" },
-      RIGHT: { label: "Turn Right", arrow: "↪️", bg: "bg-pink-500" }
+    const BEE_DIRS = {
+      UP:    { label: "Up",    arrow: "⬆️", dr: -1, dc: 0,  deg: 0,   bg: "bg-blue-500" },
+      DOWN:  { label: "Down",  arrow: "⬇️", dr: 1,  dc: 0,  deg: 180, bg: "bg-emerald-500" },
+      LEFT:  { label: "Left",  arrow: "⬅️", dr: 0,  dc: -1, deg: 270, bg: "bg-purple-500" },
+      RIGHT: { label: "Right", arrow: "➡️", dr: 0,  dc: 1,  deg: 90,  bg: "bg-orange-500" }
     };
-
-    const DIR_DELTAS = [
-      { dr: -1, dc: 0,  name: "UP ⬆️" },
-      { dr: 0,  dc: 1,  name: "RIGHT ➡️" },
-      { dr: 1,  dc: 0,  name: "DOWN ⬇️" },
-      { dr: 0,  dc: -1, name: "LEFT ⬅️" }
-    ];
 
     let beeState = {
       levelIdx: savedAttempt ? savedAttempt.levelIdx : 0,
       lives: savedAttempt ? savedAttempt.lives : 3,
       starsEarned: savedAttempt ? savedAttempt.starsEarned : 0,
       commands: [],
-      beePos: { r: 2, c: 0, dir: 1, movingBackward: false },
+      beePos: { r: 2, c: 0, deg: 90 },
       collected: [],
       running: false,
       activeIdx: -1,
@@ -327,7 +319,7 @@
       const lvl = BEE_LEVELS[idx];
       beeState.levelIdx = idx;
       beeState.commands = [];
-      beeState.beePos = { ...lvl.start, movingBackward: false };
+      beeState.beePos = { ...lvl.start };
       beeState.collected = [];
       beeState.running = false;
       beeState.activeIdx = -1;
@@ -336,15 +328,12 @@
       renderBeeGame();
     }
 
-    function addBeeCmd(cmd) {
+    function addBeeCmd(dir) {
       const lvl = BEE_LEVELS[beeState.levelIdx];
       if (beeState.running || beeState.gameOver || beeState.commands.length >= lvl.maxMoves) return;
       playTone("block");
-      beeState.commands.push(cmd);
+      beeState.commands.push(dir);
       beeState.feedback = null;
-
-      if (cmd === "FWD") beeState.beePos.movingBackward = false;
-      if (cmd === "BWD") beeState.beePos.movingBackward = true;
       renderBeeGame();
     }
 
@@ -383,7 +372,7 @@
       unlockAudio();
       beeState.running = true;
       beeState.feedback = null;
-      let pos = { ...lvl.start, movingBackward: false };
+      let pos = { ...lvl.start };
       let collected = [];
       beeState.beePos = { ...pos };
       beeState.collected = [];
@@ -394,39 +383,9 @@
         renderBeeGame();
         await new Promise(r => setTimeout(r, 420));
 
-        const cmd = beeState.commands[i];
-
-        if (cmd === "LEFT") {
-          pos.movingBackward = false;
-          pos.dir = (pos.dir + 3) % 4;
-          beeState.beePos = { ...pos };
-          playTone("move");
-          renderBeeGame();
-          continue;
-        }
-
-        if (cmd === "RIGHT") {
-          pos.movingBackward = false;
-          pos.dir = (pos.dir + 1) % 4;
-          beeState.beePos = { ...pos };
-          playTone("move");
-          renderBeeGame();
-          continue;
-        }
-
-        const stepDelta = DIR_DELTAS[pos.dir];
-        let nr = pos.r;
-        let nc = pos.c;
-
-        if (cmd === "FWD") {
-          pos.movingBackward = false;
-          nr += stepDelta.dr;
-          nc += stepDelta.dc;
-        } else if (cmd === "BWD") {
-          pos.movingBackward = true;
-          nr -= stepDelta.dr;
-          nc -= stepDelta.dc;
-        }
+        const move = BEE_DIRS[beeState.commands[i]];
+        const nr = pos.r + move.dr;
+        const nc = pos.c + move.dc;
 
         if (nr < 0 || nr >= lvl.size || nc < 0 || nc >= lvl.size) {
           handleMistake("Oops! The bee flew outside the garden!");
@@ -437,7 +396,7 @@
           return;
         }
 
-        pos = { ...pos, r: nr, c: nc };
+        pos = { r: nr, c: nc, deg: move.deg };
         beeState.beePos = { ...pos };
         const key = `${nr}-${nc}`;
         if (lvl.flowers.some(fl => fl.r === nr && fl.c === nc) && !collected.includes(key)) {
@@ -605,12 +564,6 @@
       }
 
       const lvl = BEE_LEVELS[beeState.levelIdx];
-      const effectiveDir = beeState.beePos.movingBackward ? (beeState.beePos.dir + 2) % 4 : beeState.beePos.dir;
-      const deg = effectiveDir * 90;
-      const facingLabel = beeState.beePos.movingBackward
-        ? `Looking Backward (${DIR_DELTAS[effectiveDir].name})`
-        : `Facing: ${DIR_DELTAS[beeState.beePos.dir].name}`;
-
       let gridHTML = "";
       for (let r = 0; r < lvl.size; r++) {
         for (let c = 0; c < lvl.size; c++) {
@@ -623,7 +576,7 @@
           let content = "";
           if (isBee) {
             content = `
-              <div class="bee-wrapper" style="transform: rotate(${deg}deg);">
+              <div class="bee-wrapper" style="transform: rotate(${beeState.beePos.deg}deg);">
                 <div class="facing-nose">▲</div>
                 <span>🐝</span>
               </div>
@@ -640,24 +593,21 @@
         }
       }
 
-      const dirBtns = Object.entries(BEE_CMDS).map(([k, d]) => `
+      const dirBtns = Object.entries(BEE_DIRS).map(([k, d]) => `
         <button onclick="addBeeCmd('${k}')" ${beeState.running ? "disabled" : ""} class="${d.bg} active:scale-95 disabled:opacity-40 text-white font-extrabold py-3 rounded-2xl flex flex-col items-center shadow">
           <span class="text-xl">${d.arrow}</span><span class="text-xs mt-0.5">${d.label}</span>
         </button>`).join("");
 
       const blocksHTML = beeState.commands.length === 0
         ? `<span class="text-slate-400 text-sm m-auto">Tap (tablet) or Left-Click (computer) arrows above!</span>`
-        : beeState.commands.map((k, idx) => `<button onclick="removeBeeCmd(${idx})" class="${BEE_CMDS[k].bg} ${idx === beeState.activeIdx ? "ring-4 ring-amber-400 scale-110" : ""} text-white px-2.5 py-1.5 rounded-xl text-xs font-extrabold shadow transition">${idx + 1}. ${BEE_CMDS[k].arrow} ${BEE_CMDS[k].label}</button>`).join("");
+        : beeState.commands.map((k, idx) => `<button onclick="removeBeeCmd(${idx})" class="${BEE_DIRS[k].bg} ${idx === beeState.activeIdx ? "ring-4 ring-amber-400 scale-110" : ""} text-white px-2.5 py-1.5 rounded-xl text-xs font-extrabold shadow transition">${idx + 1}. ${BEE_DIRS[k].arrow} ${BEE_DIRS[k].label}</button>`).join("");
 
       const fbHTML = beeState.feedback ? `<div class="mb-3 p-3 rounded-xl text-center font-bold text-sm ${beeState.feedback.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${beeState.feedback.text}</div>` : "";
 
       app.innerHTML = `
         ${renderTopBar()}
         <div class="bg-white rounded-2xl p-4 mb-4 shadow-sm border-2 border-emerald-200 text-center">
-          <div class="flex flex-wrap justify-center items-center gap-2 mb-1">
-            <h1 class="text-xl md:text-2xl font-extrabold text-emerald-800">${lvl.title}</h1>
-            <span class="text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full">${facingLabel}</span>
-          </div>
+          <h1 class="text-xl md:text-2xl font-extrabold text-emerald-800">${lvl.title}</h1>
           <p class="text-slate-600 font-medium text-sm md:text-base">${lvl.instruction}</p>
         </div>
         <div class="grid md:grid-cols-2 gap-4">
