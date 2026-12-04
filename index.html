@@ -46,16 +46,12 @@
     const ENTRY_GRADE = "entry.698645312";
     const ENTRY_STARS = "entry.463989325";
 
-    const GRADE_LABEL = "3rd Grade";
     const REQUIRED_GRADE = 3;
     const ACTIVITY_SLUG = "3-bee-garden";
     const STATION_TITLE = "Bee Garden Coding";
     const CLASS_DIRECTORY = {
-     // For 3rd Grade:
-const CLASS_DIRECTORY = {
-  "3a3a": { classCode: "3a3a", className: "3rd Grade A", formLabel: "3A", grade: 3 },
-  "3b3b": { classCode: "3b3b", className: "3rd Grade B", formLabel: "3B", grade: 3 }
-};
+      "3a3a": { classCode: "3a3a", className: "3rd Grade A", formLabel: "3A", grade: 3 },
+      "3b3b": { classCode: "3b3b", className: "3rd Grade B", formLabel: "3B", grade: 3 }
     };
     const ALLOWED_CODES = Object.keys(CLASS_DIRECTORY);
 
@@ -183,11 +179,12 @@ const CLASS_DIRECTORY = {
     let formSubmitted = false;
 
     function submitResultToGoogleForm() {
-      if (formSubmitted) return;
+      if (formSubmitted || !session) return;
 
       formSubmitted = true;
+      const classLabel = session.formLabel || (CLASS_DIRECTORY[session.classCode] && CLASS_DIRECTORY[session.classCode].formLabel) || "3A";
       const formData = new URLSearchParams();
-      formData.append(ENTRY_GRADE, GRADE_LABEL);
+      formData.append(ENTRY_GRADE, classLabel);
       formData.append(ENTRY_STARS, String(beeState.starsEarned));
 
       fetch(GOOGLE_FORM_URL, {
@@ -205,7 +202,7 @@ const CLASS_DIRECTORY = {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Number(parsed.grade) === REQUIRED_GRADE && ALLOWED_CODES.includes(parsed.classCode)) {
-          session = parsed;
+          session = CLASS_DIRECTORY[parsed.classCode];
         } else {
           localStorage.removeItem("csweek_g3_session");
         }
